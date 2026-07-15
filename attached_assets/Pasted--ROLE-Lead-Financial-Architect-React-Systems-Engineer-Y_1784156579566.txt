@@ -1,0 +1,71 @@
+# ROLE: Lead Financial Architect & React Systems Engineer
+
+You are building a React-based Deal Configuration Engine for a Real Estate Limited-Equity Co-op Syndication. Your objective is to build a single-page application (SPA) dashboard that recalculates the interdependent financial realities of three parties (Seller, Investors, Tenants) in real-time.
+
+## ENGINEERING CONSTRAINTS (STRICT)
+1. **Framework:** Use React (Functional Components, Hooks).
+2. **Styling:** Use Tailwind CSS. Design a dense, dark-mode financial dashboard. Use CSS Grid for layout.
+3. **No Hallucinations:** You must use EXACTLY the algebraic formulas provided below. Do not import external financial libraries for the PMT function; write a standard vanilla JS PMT utility function.
+4. **State Management:** Consolidate state into a single `useReducer` or a well-structured `useState` object to prevent infinite re-render loops on slider drags.
+
+## GLOBAL STATE VARIABLES (Inputs & Sliders)
+Implement these with HTML5 `<input type="range">` or equivalent accessible sliders.
+- `totalFMV`: Total Property Valuation ($1M - $3M, step $50k, default $2M)
+- `vacantLandCash`: Cash paid directly by CLT for adjacent land ($0 - $1M, step $10k, default $0)
+- `cltLandDonation`: Value of land donated to trust for tax write-off ($0 - $1M, step $10k, default $500k)
+- `sellerDownPaymentPercent`: Down payment on the note (0% - 30%, step 1%, default 10%)
+- `sellerInterestRate`: Interest rate on seller note (3% - 10%, step 0.25%, default 6%)
+- `amortizationYears`: Amortization schedule (10 - 30, step 1, default 20)
+- `balloonYear`: Year note is called due (1 - 10, step 1, default 5)
+- `tvmRate`: Seller's alternative market investment return rate (3% - 10%, step 0.5%, default 7%)
+- `capexPerUnit`: Monthly CapEx reserve per door ($0 - $300, step $10, default $100)
+- `mgmtFeePerDoor`: Flat monthly management fee ($0 - $100, step $5, default $50)
+
+**Fixed Constants (Do not make these sliders):**
+- `units`: 25
+- `propertyTaxes`: 28472
+- `baseInsuranceAndMisc`: 15000
+
+## TOGGLES (Boolean Assumptions)
+- `applyNIIT`: Applies 3.8% Net Investment Income Tax to CapGains over $250k. (Default: True)
+- `investorsREPS`: Investors have Real Estate Professional Status. (Default: True)
+
+## ALGEBRAIC ENGINE LOGIC
+
+**Utility Function:** Create a `calculatePMT(rate, nper, pv)` function. (rate = annual/12, nper = years*12). Return the annual debt service.
+
+### 1. Seller's View Card (Paul's Reality)
+**Cash Sale Baseline:**
+- `Gross Proceeds` = `totalFMV`
+- `Taxable Gain` = `totalFMV` - 250000 
+- `CapGainsTax` = `Taxable Gain` * 0.15 
+- `NIIT` = If `applyNIIT` && `Taxable Gain` > 250000 ? (`Taxable Gain` - 250000) * 0.038 : 0
+- `Net Cash Proceeds` = `Gross Proceeds` - `CapGainsTax` - `NIIT`
+- `Year 5 TVM Value` = `Net Cash Proceeds` * Math.pow((1 + (`tvmRate`/100)), `balloonYear`)
+
+**Seller-Financed Scenario:**
+- `Note Principal` = `totalFMV` - `vacantLandCash` - `cltLandDonation`
+- `Down Payment Amount` = `Note Principal` * (`sellerDownPaymentPercent` / 100)
+- `Financed Balance` = `Note Principal` - `Down Payment Amount`
+- `Annual Debt Service` = `calculatePMT(sellerInterestRate/100, amortizationYears, Financed Balance)`
+- *Calculate exact Interest and Principal paid over `balloonYear` years using standard amortization math.*
+- `Balloon Payment` = Remaining balance at month (`balloonYear` * 12).
+- `Charitable Shield` = `cltLandDonation`
+- `Estimated Federal Tax Burden` = Calculate standard 15% CapGains on the proportion of principal received, offset ordinary income tax on interest by the `Charitable Shield`.
+- `Total 5-Year Cash Flow` = `vacantLandCash` + `Down Payment Amount` + (Total P&I over 5 years) + `Balloon Payment`.
+- `Net In Pocket` = `Total 5-Year Cash Flow` - `Estimated Federal Tax Burden`.
+
+### 2. Tenant's View Card (Co-op Affordability)
+- `Fixed Annual OpEx` = `propertyTaxes` + (`mgmtFeePerDoor` * 25 * 12) + `baseInsuranceAndMisc`
+- `Total Annual Revenue Required` = `Annual Debt Service` + `Fixed Annual OpEx` + (`capexPerUnit` * 25 * 12)
+- `Required Monthly Rent` = (`Total Annual Revenue Required` / 25 / 12) * 1.04 (4% Vacancy Buffer).
+
+### 3. Investor's View Card (Syndicate Requirements)
+- `Capital Required` = `Down Payment Amount` + (`capexPerUnit` * 25 * 12 * `balloonYear`)
+- `Depreciation Basis` = `totalFMV` * 0.75 (Assumes 25% land value of the remaining non-donated FMV).
+
+## UI / UX EDGE CASES & WARNINGS
+1. **The Rent Kill-Switch:** If `Required Monthly Rent` > 760, apply a bold red border to the Tenant Card and display a warning text: "DANGER: Assessment Exceeds Current Working-Class Affordability."
+2. **The Liquidity Warning:** If `Down Payment Amount` is less than `Estimated Federal Tax Burden` in Year 1, display a yellow warning on the Seller Card: "WARNING: Year 1 Cash down payment does not cover estimated Year 1 tax liabilities."
+
+Deliver the complete, functioning React code.
